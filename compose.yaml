@@ -1,0 +1,106 @@
+services:
+  db:
+    env_file:
+      - path: .private/sql.conf
+        required: false
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        key=/var/opt/mssql/secrets/skyfrog-sa
+        if [ ! -s "$$key" ]; then
+          if [ -z "$$MSSQL_SA_PASSWORD" ] && [ -f /var/opt/mssql/data/master.mdf ]; then
+            echo "Existing database needs its original MSSQL_SA_PASSWORD in .private/sql.conf" >&2
+            exit 1
+          fi
+          mkdir -p /var/opt/mssql/secrets
+          password=$${MSSQL_SA_PASSWORD:-Aa1!$$(openssl rand -hex 24)}
+          (umask 077; printf '%s' "$$password" > "$$key")
+        fi
+        export MSSQL_SA_PASSWORD="$$(cat "$$key")"
+        exec /opt/mssql/bin/sqlservr
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", 'SQLCMDPASSWORD="$$(cat /var/opt/mssql/secrets/skyfrog-sa)" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "SELECT 1" -b']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - sql-data:/sql-data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export SQLCMDPASSWORD="$$(cat /sql-data/secrets/skyfrog-sa)"
+        exec /opt/mssql-tools18/bin/sqlcmd -S db -U sa -C -b <<'SQL'
+        IF DB_ID('Skyfrog') IS NULL EXEC('CREATE DATABASE Skyfrog');
+        GO
+        USE Skyfrog;
+        GO
+        IF SUSER_ID('admin') IS NULL
+            CREATE LOGIN [admin] WITH PASSWORD = '$$(DB_PASSWORD)', DEFAULT_DATABASE = [Skyfrog], CHECK_POLICY = OFF;
+        IF USER_ID('admin') IS NULL
+            CREATE USER [admin] FOR LOGIN [admin];
+        IF IS_ROLEMEMBER('db_datareader', 'admin') = 0 ALTER ROLE db_datareader ADD MEMBER [admin];
+        IF IS_ROLEMEMBER('db_datawriter', 'admin') = 0 ALTER ROLE db_datawriter ADD MEMBER [admin];
+        IF IS_ROLEMEMBER('db_ddladmin', 'admin') = 0 ALTER ROLE db_ddladmin ADD MEMBER [admin];
+        SQL
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:26.3.1
+    ports:
+      - "127.0.0.1:8978:8978"
+    volumes:
+      - cloudbeaver-workspace:/opt/cloudbeaver/workspace
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_dir: /app
+    volumes:
+      - ./Learn_IoT:/app
+      - /app/bin
+      - /app/obj
+      - nuget:/root/.nuget/packages
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      DOTNET_USE_POLLING_FILE_WATCHER: "1"
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    command: dotnet watch --no-hot-reload run --no-launch-profile
+    ports:
+      - "127.0.0.1:5080:8080"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+  frontend:
+    image: node:24-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - modules:/app/node_modules
+    command: sh -c "npm install && npm run dev"
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - api
+volumes:
+  cloudbeaver-workspace:
+  sql-data:
+  nuget:
+  modules:
+
+

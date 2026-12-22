@@ -1,0 +1,11 @@
+*
+!Learn_IoT/
+!frontend/
+Learn_IoT/bin/
+Learn_IoT/obj/
+frontend/node_modules/
+frontend/dist/
+**/.env*
+**/*.user
+
+.private/

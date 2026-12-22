@@ -1,0 +1,14 @@
+name: skyfrog-prod
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Learn_IoT/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ConnectionStrings__Skyfrog: ${SKYFROG_SQL:?Set SKYFROG_SQL in .env.prod}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+
