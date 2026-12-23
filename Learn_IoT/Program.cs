@@ -1,3 +1,5 @@
+using Learn_IoT.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +17,7 @@ if (string.IsNullOrWhiteSpace(connection))
     connection = sql.ConnectionString;
 }
 builder.Services.AddScoped(_ => new SqlConnection(connection));
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connection));
 var app = builder.Build();
 if (!app.Environment.IsDevelopment())
 {
