@@ -25,6 +25,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        // Preserve legacy course links stored before videos moved to lessons.
+        model.Entity<Course>().Property<string>("YoutubeUrl").IsRequired(false);
+        model.Entity<UserAccount>().Property(x => x.Email).HasMaxLength(254);
+        model.Entity<UserAccount>().HasIndex(x => x.Email).IsUnique();
+        model.Entity<UserAccount>().Property(x => x.Role).IsConcurrencyToken();
         model.Entity<Enrollment>().HasKey(x => new { x.CourseId, x.StudentId });
         model.Entity<LessonProgress>().HasKey(x => new { x.StudentId, x.LessonId });
         model.Entity<CampParticipant>().HasKey(x => new { x.SessionId, x.StudentId });

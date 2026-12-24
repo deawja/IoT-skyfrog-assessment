@@ -4,6 +4,9 @@ public class UserAccount
 {
     public long Id { get; set; }
     public required string DisplayName { get; set; }
+    public required string Email { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PasswordHash { get; set; } = null!;
     public UserRole Role { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]

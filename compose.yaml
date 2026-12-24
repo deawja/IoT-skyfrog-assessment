@@ -28,7 +28,12 @@ services:
     volumes:
       - sql-data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", 'SQLCMDPASSWORD="$$(cat /var/opt/mssql/secrets/skyfrog-sa)" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "SELECT 1" -b']
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$(cat /var/opt/mssql/secrets/skyfrog-sa)"
+          /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b
+          -Q "IF DB_ID('Skyfrog') IS NOT NULL EXEC('USE [Skyfrog]; SELECT 1');"
       interval: 5s
       timeout: 5s
       retries: 30

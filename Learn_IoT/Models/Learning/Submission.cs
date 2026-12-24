@@ -6,5 +6,8 @@ public class Submission
     public long ExerciseId { get; set; }
     public long StudentId { get; set; }
     public required string Answer { get; set; }
+    public string? MediaType { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[]? Media { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
 }
