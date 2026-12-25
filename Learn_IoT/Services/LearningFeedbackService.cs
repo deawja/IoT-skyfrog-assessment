@@ -1,0 +1,102 @@
+using Learn_IoT.Models;
+using Learn_IoT.Contracts;
+using Learn_IoT.Data;
+using Microsoft.EntityFrameworkCore;
+using static Learn_IoT.Services.ServiceResult;
+using Microsoft.Data.SqlClient;
+using System.Security.Claims;
+
+namespace Learn_IoT.Services;
+
+public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccessor accessor)
+{
+    private ClaimsPrincipal User => accessor.HttpContext!.User;
+
+    private long UserId => long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool IsStaff => User.IsInRole(nameof(UserRole.Ta)) || User.IsInRole(nameof(UserRole.Admin));
+
+    public async Task<ServiceResult> Submissions(long? exerciseId)
+    {
+        var query = db.Submissions.AsQueryable();
+        if (!IsStaff)
+            query = query.Where(s => s.StudentId == UserId);
+        if (exerciseId.HasValue)
+            query = query.Where(s => s.ExerciseId == exerciseId);
+        return Success(await query.OrderByDescending(s => s.SubmittedAt).Select(s => new
+        {
+            s.Id, s.StudentId, s.ExerciseId, s.AttemptNumber, s.Answer, s.SubmittedAt,
+            studentName = db.UserAccounts.Where(u => u.Id == s.StudentId).Select(u => u.DisplayName).FirstOrDefault(),
+            s.MediaType,
+            mediaUrl = s.MediaType == null ? null : "/api/submissions/" + s.Id + "/media",
+            review = db.SubmissionReviews.Where(r => r.SubmissionId == s.Id)
+                .Select(r => new
+                {
+                    r.Passed, r.Feedback, r.ReviewerId, r.ReviewedAt,
+                    reviewerName = db.UserAccounts.Where(u => u.Id == r.ReviewerId).Select(u => u.DisplayName).FirstOrDefault()
+                }).SingleOrDefault()
+        }).ToListAsync());
+    }
+
+    public async Task<ServiceResult> Media(long submissionId, CancellationToken token)
+    {
+        var file = await db.Submissions
+            .Where(s => s.Id == submissionId && (IsStaff || s.StudentId == UserId))
+            .Select(s => new { s.Media, s.MediaType })
+            .SingleOrDefaultAsync(token);
+        if (file?.Media is null || file.MediaType is null)
+            return Missing();
+        return Download(file.Media, file.MediaType, enableRangeProcessing: true);
+    }
+
+    public async Task<ServiceResult> Questions(long? lessonId)
+    {
+        var query = db.LessonQuestions.AsQueryable();
+        if (!IsStaff)
+            query = query.Where(q => q.StudentId == UserId);
+        if (lessonId.HasValue)
+            query = query.Where(q => q.LessonId == lessonId);
+        return Success(await query.OrderByDescending(q => q.AskedAt).Select(q => new
+        {
+            q.Id, q.StudentId, q.LessonId, q.Body, q.AskedAt,
+            studentName = db.UserAccounts.Where(u => u.Id == q.StudentId).Select(u => u.DisplayName).FirstOrDefault(),
+            replies = q.Replies.OrderBy(r => r.SentAt).Select(r => new
+            {
+                r.Id, r.AuthorId, r.Body, r.SentAt,
+                authorName = db.UserAccounts.Where(u => u.Id == r.AuthorId).Select(u => u.DisplayName).FirstOrDefault()
+            })
+        }).ToListAsync());
+    }
+
+    public async Task<ServiceResult> Review(long submissionId, ReviewInput input)
+    {
+        if (!await db.Submissions.AnyAsync(s => s.Id == submissionId))
+            return Missing();
+        db.SubmissionReviews.Add(new SubmissionReview
+        {
+            SubmissionId = submissionId, ReviewerId = UserId, ReviewedAt = DateTimeOffset.UtcNow,
+            Passed = input.Passed, Feedback = input.Feedback ?? ""
+        });
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Conflict("ตรวจคำตอบนี้แล้ว");
+        }
+        return Done();
+    }
+
+    public async Task<ServiceResult> Reply(long questionId, ReplyInput input)
+    {
+        if (!await db.LessonQuestions.AnyAsync(q => q.Id == questionId))
+            return Missing();
+        var reply = new QuestionReply
+        {
+            QuestionId = questionId, AuthorId = UserId, Body = input.Body, SentAt = DateTimeOffset.UtcNow
+        };
+        db.QuestionReplies.Add(reply);
+        await db.SaveChangesAsync();
+        return Created(new { reply.Id });
+    }
+}

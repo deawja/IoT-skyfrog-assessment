@@ -77,7 +77,7 @@ const nextPosition = list => 1 + Math.max(0,...list.map(x=>x.position))
 export default function Learning({user, route, brand, logout, busy, error, children}) {
   const admin = user?.role === 'Admin'
   const staff = admin || user?.role === 'Ta'
-  const student = user?.role === 'Student'
+  const student = ['Student', 'CampStudent'].includes(user?.role)
   const [,page,courseId,lessonId,tab] = route.match(/^#(\w+)(?:\/(\d+))?(?:\/(\d+))?(?:\/(\w+))?$/) || []
   const id = Number(courseId)
   const lid = Number(lessonId)

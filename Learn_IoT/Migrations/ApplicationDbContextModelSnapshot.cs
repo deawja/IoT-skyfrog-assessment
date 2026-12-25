@@ -81,15 +81,36 @@ namespace Learn_IoT.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int>("DeskCount")
                         .HasColumnType("int");
 
                     b.Property<long>("InstructorId")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly?>("SessionDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InstructorId");
+
+                    b.HasIndex("SessionDate");
+
+                    b.HasIndex("Status")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
 
                     b.ToTable("CampSessions", t =>
                         {
@@ -212,8 +233,14 @@ namespace Learn_IoT.Migrations
                     b.Property<long>("SessionId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("StudentDetails")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<long>("StudentId")
                         .HasColumnType("bigint");
+
+                    b.Property<int?>("StudentReason")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -416,7 +443,9 @@ namespace Learn_IoT.Migrations
 
                     b.HasIndex("RecordedById");
 
-                    b.HasIndex("SessionId", "StudentId");
+                    b.HasIndex("SessionId", "StudentId")
+                        .IsUnique()
+                        .HasFilter("[ResolvedAt] IS NULL");
 
                     b.ToTable("StudentFollowUps");
                 });

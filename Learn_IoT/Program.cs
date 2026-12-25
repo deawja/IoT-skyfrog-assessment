@@ -1,13 +1,27 @@
 using Learn_IoT.Data;
+using Learn_IoT.Hubs;
 using Learn_IoT.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using System.Security.Claims;
+using Learn_IoT.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<CampRealtimeService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<AdminUsersService>();
+builder.Services.AddScoped<CoursesService>();
+builder.Services.AddScoped<CampService>();
+builder.Services.AddScoped<ActivityRoundService>();
+builder.Services.AddScoped<CampHelpService>();
+builder.Services.AddScoped<StudentLearningService>();
+builder.Services.AddScoped<LearningFeedbackService>();
+builder.Services.AddScoped<HealthService>();
+builder.Services.AddScoped<SessionEvents>();
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddSwaggerGen(options => options.SwaggerDoc("v1", new()
@@ -25,19 +39,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
-        options.Events.OnValidatePrincipal = async context =>
-        {
-            var db = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
-            if (!long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
-            {
-                context.RejectPrincipal();
-                return;
-            }
-            var role = await db.UserAccounts.Where(u => u.Id == id)
-                .Select(u => (UserRole?)u.Role).SingleOrDefaultAsync(context.HttpContext.RequestAborted);
-            if (role is null || !context.Principal!.IsInRole(role.Value.ToString()))
-                context.RejectPrincipal();
-        };
+        options.EventsType = typeof(SessionEvents);
     });
 builder.Services.AddAuthorization();
 var connection = builder.Configuration.GetConnectionString("Skyfrog");
@@ -70,6 +72,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<CampHub>("/api/camp/hub", options => options.CloseOnAuthenticationExpiration = true);
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

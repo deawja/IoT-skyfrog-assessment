@@ -8,6 +8,9 @@ internal class HelpRequest
     public long ReportedById { get; set; }
     public HelpReason Reason { get; set; }
     public string? Details { get; set; }
+    // A student can join an existing staff report without exposing the private observation.
+    public HelpReason? StudentReason { get; set; }
+    public string? StudentDetails { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public long? AssignedTaId { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }

@@ -102,11 +102,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         model.Entity<Submission>().HasIndex(s => new { s.StudentId, s.ExerciseId, s.AttemptNumber }).IsUnique();
         model.Entity<ActivityRound>().HasIndex(x => new { x.SessionId, x.RoundNumber }).IsUnique();
         model.Entity<ActivityRound>().HasIndex(x => x.SessionId).IsUnique().HasFilter("[EndedAt] IS NULL");
+        model.Entity<StudentFollowUp>().HasIndex(x => new { x.SessionId, x.StudentId })
+            .IsUnique().HasFilter("[ResolvedAt] IS NULL");
         model.Entity<HelpRequest>().HasIndex(x => new { x.SessionId, x.StudentId })
             .IsUnique().HasFilter("[ClosedAt] IS NULL");
         model.Entity<SeatAssignment>().HasIndex(x => new { x.SessionId, x.DeskNumber, x.SeatNumber }).IsUnique();
         model.Entity<SeatAssignment>().ToTable(t => t.HasCheckConstraint("CK_SeatAssignment_Position",
             "[DeskNumber] >= 1 AND [SeatNumber] BETWEEN 1 AND 2"));
+        model.Entity<CampSession>().HasIndex(s => s.SessionDate);
+        model.Entity<CampSession>().HasIndex(s => s.Status).IsUnique().HasFilter("[Status] = 1");
         model.Entity<CampSession>().ToTable(t => t.HasCheckConstraint("CK_CampSession_DeskCount", "[DeskCount] > 0"));
 
         foreach (var entity in model.Model.GetEntityTypes())

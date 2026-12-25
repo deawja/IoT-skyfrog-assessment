@@ -1,4 +1,4 @@
-namespace Learn_IoT.Controllers;
+namespace Learn_IoT.Services;
 
 internal static class UploadMedia
 {

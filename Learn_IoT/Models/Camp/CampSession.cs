@@ -3,6 +3,11 @@ namespace Learn_IoT.Models;
 public class CampSession
 {
     public long Id { get; set; }
+    public DateOnly? SessionDate { get; set; }
+    public string? Title { get; set; }
+    public CampSessionStatus Status { get; set; }
+    public DateTimeOffset? OpenedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
     public int DeskCount { get; set; }
     public long InstructorId { get; set; }
 
