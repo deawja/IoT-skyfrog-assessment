@@ -41,17 +41,59 @@ public class StudentLearningController(ApplicationDbContext db) : ControllerBase
     }
 
     [HttpGet("me/courses")]
-    public async Task<IActionResult> Progress() =>
-        Ok(await MyCourses.OrderBy(c => c.Id).Select(c => new
+    public async Task<IActionResult> Progress()
+    {
+        var courses = await MyCourses.OrderBy(c => c.Id).Select(c => new
         {
-            c.Id, c.Title,
+            c.Id, c.Title, c.Description,
             coverUrl = c.CoverType == null ? null : "/api/courses/" + c.Id + "/cover",
             lessons = c.Lessons.OrderBy(l => l.Position).Select(l => new
             {
                 l.Id, l.Title, l.YoutubeUrl,
-                watched = l.ProgressEntries.Any(p => p.StudentId == StudentId)
-            })
-        }).ToListAsync());
+                watched = l.ProgressEntries.Any(p => p.StudentId == StudentId),
+                exercises = l.Exercises.OrderBy(e => e.Position).Select(e => new
+                {
+                    e.Id,
+                    latest = e.Submissions.Where(s => s.StudentId == StudentId)
+                        .OrderByDescending(s => s.AttemptNumber)
+                        .Select(s => new
+                        {
+                            s.Id, s.AttemptNumber,
+                            passed = db.SubmissionReviews.Where(r => r.SubmissionId == s.Id)
+                                .Select(r => r.Passed).FirstOrDefault()
+                        }).FirstOrDefault()
+                }).ToList()
+            }).ToList()
+        }).ToListAsync();
+
+        return Ok(courses.Select(c =>
+        {
+            var total = c.lessons.Count;
+            var watched = c.lessons.Count(l => l.watched);
+            return new
+            {
+                c.Id, c.Title, c.Description, c.coverUrl,
+                totalLessons = total, watchedLessons = watched,
+                progressPercent = total == 0 ? 0 : 100 * watched / total,
+                lessons = c.lessons.Select(l => new
+                {
+                    l.Id, l.Title, l.YoutubeUrl, l.watched,
+                    exercises = l.exercises.Select(e => new
+                    {
+                        e.Id, latestSubmissionId = e.latest?.Id,
+                        attemptNumber = e.latest?.AttemptNumber ?? 0,
+                        status = e.latest switch
+                        {
+                            null => ExerciseStatus.NotSubmitted,
+                            { passed: true } => ExerciseStatus.Passed,
+                            { passed: false } => ExerciseStatus.Failed,
+                            _ => ExerciseStatus.Pending
+                        }
+                    })
+                })
+            };
+        }));
+    }
 
     [HttpPut("lessons/{lessonId:long}/watched")]
     public async Task<IActionResult> MarkWatched(long lessonId)
@@ -90,15 +132,30 @@ public class StudentLearningController(ApplicationDbContext db) : ControllerBase
         var mediaType = UploadMedia.DetectMediaType(media);
         if (mediaType is null)
             return BadRequest(new { message = "รองรับรูป JPEG, PNG, WebP หรือวิดีโอ MP4" });
+        var previousAttempt = await db.Submissions
+            .Where(s => s.StudentId == StudentId && s.ExerciseId == exerciseId)
+            .MaxAsync(s => (int?)s.AttemptNumber, token) ?? 0;
         var submission = new Submission
         {
+            AttemptNumber = previousAttempt + 1,
             Media = media, MediaType = mediaType,
             StudentId = StudentId, ExerciseId = exerciseId, Answer = input.Answer,
             SubmittedAt = DateTimeOffset.UtcNow
         };
         db.Submissions.Add(submission);
-        await db.SaveChangesAsync(token);
-        return StatusCode(201, new { submission.Id, mediaUrl = $"/api/submissions/{submission.Id}/media" });
+        try
+        {
+            await db.SaveChangesAsync(token);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Conflict(new { message = "มีการส่งงานพร้อมกัน กรุณาตรวจสอบประวัติการส่งงาน" });
+        }
+        return StatusCode(201, new
+        {
+            submission.Id, submission.AttemptNumber, status = ExerciseStatus.Pending,
+            mediaUrl = $"/api/submissions/{submission.Id}/media"
+        });
     }
 
 

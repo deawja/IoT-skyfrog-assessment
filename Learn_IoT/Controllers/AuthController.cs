@@ -25,6 +25,20 @@ public class AuthController(ApplicationDbContext db, IPasswordHasher<UserAccount
         [Required, EmailAddress, StringLength(254)] string Email,
         [Required, StringLength(128)] string Password);
 
+    [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Me()
+    {
+        if (User.Identity?.IsAuthenticated != true)
+            return NoContent();
+        return Ok(new
+        {
+            id = long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+            displayName = User.Identity.Name,
+            role = User.FindFirstValue(ClaimTypes.Role)
+        });
+    }
+
     [HttpPost("signup")]
     public async Task<IActionResult> Signup(SignupRequest input, CancellationToken token)
     {

@@ -93,8 +93,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         model.Entity<SeatAssignment>().HasOne<CampParticipant>().WithOne()
             .HasForeignKey<SeatAssignment>(x => new { x.SessionId, x.StudentId });
 
-        model.Entity<Lesson>().HasIndex(x => new { x.CourseId, x.Position }).IsUnique();
-        model.Entity<Exercise>().HasIndex(x => new { x.LessonId, x.Position }).IsUnique();
+        model.Entity<Lesson>().HasQueryFilter(l => !l.IsDeleted);
+        model.Entity<Exercise>().HasQueryFilter(e => !e.IsDeleted);
+        model.Entity<Lesson>().HasIndex(x => new { x.CourseId, x.Position })
+            .IsUnique().HasFilter("[IsDeleted] = 0");
+        model.Entity<Exercise>().HasIndex(x => new { x.LessonId, x.Position })
+            .IsUnique().HasFilter("[IsDeleted] = 0");
+        model.Entity<Submission>().HasIndex(s => new { s.StudentId, s.ExerciseId, s.AttemptNumber }).IsUnique();
         model.Entity<ActivityRound>().HasIndex(x => new { x.SessionId, x.RoundNumber }).IsUnique();
         model.Entity<ActivityRound>().HasIndex(x => x.SessionId).IsUnique().HasFilter("[EndedAt] IS NULL");
         model.Entity<HelpRequest>().HasIndex(x => new { x.SessionId, x.StudentId })

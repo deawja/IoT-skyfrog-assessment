@@ -11,6 +11,25 @@ namespace Learn_IoT.Controllers;
 [Authorize(Roles = nameof(UserRole.Admin))]
 public class AdminUsersController(ApplicationDbContext db) : ControllerBase
 {
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Users([FromQuery] string? search, CancellationToken token)
+    {
+        var users = db.UserAccounts.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            users = users.Where(u => u.DisplayName.Contains(term) || u.Email.Contains(term));
+        }
+        var results = await users.OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
+            .Take(51).Select(u => new { u.Id, u.DisplayName, u.Email, u.Role }).ToListAsync(token);
+        return Ok(new
+        {
+            hasMore = results.Count > 50,
+            users = results.Take(50).Select(u => new { u.Id, u.DisplayName, u.Email, role = u.Role.ToString() })
+        });
+    }
+
     [HttpPut("{id:long}/ta")]
     public async Task<IActionResult> PromoteToTa(long id, CancellationToken token)
     {

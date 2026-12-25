@@ -31,11 +31,16 @@ public class LearningFeedbackController(ApplicationDbContext db) : ControllerBas
             query = query.Where(s => s.ExerciseId == exerciseId);
         return Ok(await query.OrderByDescending(s => s.SubmittedAt).Select(s => new
         {
-            s.Id, s.StudentId, s.ExerciseId, s.Answer, s.SubmittedAt,
+            s.Id, s.StudentId, s.ExerciseId, s.AttemptNumber, s.Answer, s.SubmittedAt,
+            studentName = db.UserAccounts.Where(u => u.Id == s.StudentId).Select(u => u.DisplayName).FirstOrDefault(),
             s.MediaType,
             mediaUrl = s.MediaType == null ? null : "/api/submissions/" + s.Id + "/media",
             review = db.SubmissionReviews.Where(r => r.SubmissionId == s.Id)
-                .Select(r => new { r.Passed, r.Feedback, r.ReviewerId, r.ReviewedAt }).SingleOrDefault()
+                .Select(r => new
+                {
+                    r.Passed, r.Feedback, r.ReviewerId, r.ReviewedAt,
+                    reviewerName = db.UserAccounts.Where(u => u.Id == r.ReviewerId).Select(u => u.DisplayName).FirstOrDefault()
+                }).SingleOrDefault()
         }).ToListAsync());
     }
 
@@ -64,7 +69,12 @@ public class LearningFeedbackController(ApplicationDbContext db) : ControllerBas
         return Ok(await query.OrderByDescending(q => q.AskedAt).Select(q => new
         {
             q.Id, q.StudentId, q.LessonId, q.Body, q.AskedAt,
-            replies = q.Replies.OrderBy(r => r.SentAt).Select(r => new { r.Id, r.AuthorId, r.Body, r.SentAt })
+            studentName = db.UserAccounts.Where(u => u.Id == q.StudentId).Select(u => u.DisplayName).FirstOrDefault(),
+            replies = q.Replies.OrderBy(r => r.SentAt).Select(r => new
+            {
+                r.Id, r.AuthorId, r.Body, r.SentAt,
+                authorName = db.UserAccounts.Where(u => u.Id == r.AuthorId).Select(u => u.DisplayName).FirstOrDefault()
+            })
         }).ToListAsync());
     }
 

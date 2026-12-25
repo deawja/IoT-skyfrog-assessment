@@ -111,6 +111,12 @@ namespace Learn_IoT.Migrations
                     b.Property<string>("CoverType")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsDraft")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
@@ -152,6 +158,9 @@ namespace Learn_IoT.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<long>("LessonId")
                         .HasColumnType("bigint");
 
@@ -168,7 +177,8 @@ namespace Learn_IoT.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LessonId", "Position")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Exercises");
                 });
@@ -233,6 +243,9 @@ namespace Learn_IoT.Migrations
                     b.Property<long>("CourseId")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<int>("Position")
                         .HasColumnType("int");
 
@@ -246,7 +259,8 @@ namespace Learn_IoT.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId", "Position")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("Lessons");
                 });
@@ -419,6 +433,9 @@ namespace Learn_IoT.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("int");
+
                     b.Property<long>("ExerciseId")
                         .HasColumnType("bigint");
 
@@ -438,7 +455,8 @@ namespace Learn_IoT.Migrations
 
                     b.HasIndex("ExerciseId");
 
-                    b.HasIndex("StudentId");
+                    b.HasIndex("StudentId", "ExerciseId", "AttemptNumber")
+                        .IsUnique();
 
                     b.ToTable("Submissions");
                 });

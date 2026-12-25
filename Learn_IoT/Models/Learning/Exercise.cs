@@ -3,6 +3,7 @@ namespace Learn_IoT.Models;
 public class Exercise
 {
     public long Id { get; set; }
+    public bool IsDeleted { get; set; }
     public string? YoutubeUrl { get; set; }
     public long LessonId { get; set; }
     public int Position { get; set; }

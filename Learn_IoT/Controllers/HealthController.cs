@@ -13,6 +13,6 @@ public class HealthController(SqlConnection db) : ControllerBase
     {
         await db.OpenAsync(token);
         using var query = new SqlCommand("SELECT DB_NAME()", db);
-        return new DatabaseStatus("ok", (string)(await query.ExecuteScalarAsync(token))!);
+        return new DatabaseStatus(DatabaseHealth.Ok, (string)(await query.ExecuteScalarAsync(token))!);
     }
 }
