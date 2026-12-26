@@ -7,7 +7,7 @@ namespace Learn_IoT.Controllers;
 
 [ApiController]
 [Route("api/admin/users")]
-[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = nameof(UserRole.Admin) + "," + nameof(UserRole.Ta))]
 public class AdminUsersController(AdminUsersService service) : ApiControllerBase
 {
     [HttpGet]
@@ -19,6 +19,11 @@ public class AdminUsersController(AdminUsersService service) : ApiControllerBase
     public async Task<IActionResult> AddCampStudent(long id, CancellationToken token) =>
         Respond(await service.AddCampStudent(id, token));
 
+    [HttpPut("{id:long}/student")]
+    public async Task<IActionResult> SetStudent(long id, CancellationToken token) =>
+        Respond(await service.SetStudent(id, token));
+
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPut("{id:long}/ta")]
     public async Task<IActionResult> PromoteToTa(long id, CancellationToken token) =>
         Respond(await service.PromoteToTa(id, token));

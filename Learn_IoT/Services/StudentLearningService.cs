@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace Learn_IoT.Services;
 
-public class StudentLearningService(ApplicationDbContext db, IHttpContextAccessor accessor)
+public class StudentLearningService(ApplicationDbContext db, IHttpContextAccessor accessor, LearningRealtimeService realtime)
 {
     private ClaimsPrincipal User => accessor.HttpContext!.User;
 
@@ -134,6 +134,7 @@ public class StudentLearningService(ApplicationDbContext db, IHttpContextAccesso
         {
             return Conflict("มีการส่งงานพร้อมกัน กรุณาตรวจสอบประวัติการส่งงาน");
         }
+        await realtime.Submissions(StudentId);
         return Created(new
         {
             submission.Id, submission.AttemptNumber, status = ExerciseStatus.Pending,
@@ -151,6 +152,7 @@ public class StudentLearningService(ApplicationDbContext db, IHttpContextAccesso
         };
         db.LessonQuestions.Add(question);
         await db.SaveChangesAsync();
+        await realtime.Questions(StudentId);
         return Created(new { question.Id });
     }
 }

@@ -8,7 +8,7 @@ using System.Security.Claims;
 
 namespace Learn_IoT.Services;
 
-public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccessor accessor)
+public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccessor accessor, LearningRealtimeService realtime)
 {
     private ClaimsPrincipal User => accessor.HttpContext!.User;
 
@@ -25,6 +25,9 @@ public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccess
         return Success(await query.OrderByDescending(s => s.SubmittedAt).Select(s => new
         {
             s.Id, s.StudentId, s.ExerciseId, s.AttemptNumber, s.Answer, s.SubmittedAt,
+            lesson = (from e in db.Exercises join l in db.Lessons on e.LessonId equals l.Id
+                      where e.Id == s.ExerciseId && db.Courses.Any(c => c.Id == l.CourseId && c.IsPublished)
+                      select new { l.Id, l.CourseId, l.Title, e.Position }).FirstOrDefault(),
             studentName = db.UserAccounts.Where(u => u.Id == s.StudentId).Select(u => u.DisplayName).FirstOrDefault(),
             s.MediaType,
             mediaUrl = s.MediaType == null ? null : "/api/submissions/" + s.Id + "/media",
@@ -69,7 +72,8 @@ public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccess
 
     public async Task<ServiceResult> Review(long submissionId, ReviewInput input)
     {
-        if (!await db.Submissions.AnyAsync(s => s.Id == submissionId))
+        var student = await db.Submissions.Where(s => s.Id == submissionId).Select(s => (long?)s.StudentId).SingleOrDefaultAsync();
+        if (!student.HasValue)
             return Missing();
         db.SubmissionReviews.Add(new SubmissionReview
         {
@@ -84,12 +88,14 @@ public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccess
         {
             return Conflict("ตรวจคำตอบนี้แล้ว");
         }
+        await realtime.Submissions(student.Value);
         return Done();
     }
 
     public async Task<ServiceResult> Reply(long questionId, ReplyInput input)
     {
-        if (!await db.LessonQuestions.AnyAsync(q => q.Id == questionId))
+        var student = await db.LessonQuestions.Where(q => q.Id == questionId).Select(q => (long?)q.StudentId).SingleOrDefaultAsync();
+        if (!student.HasValue)
             return Missing();
         var reply = new QuestionReply
         {
@@ -97,6 +103,7 @@ public class LearningFeedbackService(ApplicationDbContext db, IHttpContextAccess
         };
         db.QuestionReplies.Add(reply);
         await db.SaveChangesAsync();
+        await realtime.Questions(student.Value);
         return Created(new { reply.Id });
     }
 }

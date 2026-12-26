@@ -64,18 +64,19 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
         }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
-        await realtime.Help(sessionId, request.Id);
+        await realtime.Help(sessionId, request.Id, statusChanged: false);
         var result = new MyHelpView(request.Id, request.Status);
         return isNew ? Created(result) : Success(result);
     }
 
-    // GET /api/camp/sessions/{sessionId}/help/mine — สถานะคำขอที่นักเรียนแจ้งเท่านั้น
+    // GET /api/camp/sessions/{sessionId}/help/mine — คำขอของตนเองและเคสที่ TA กำลังช่วย
     public async Task<ServiceResult> Mine(long sessionId, CancellationToken token)
     {
         var student = UserId;
         var requests = await db.HelpRequests.AsNoTracking()
             .Where(r => r.SessionId == sessionId && r.StudentId == student &&
-                (r.ReportedById == student || r.StudentReason != null))
+                (r.ReportedById == student || r.StudentReason != null ||
+                    (r.AssignedTaId != null && r.ClosedAt == null)))
             .OrderByDescending(r => r.Id).ToListAsync(token);
         return Success(requests.Select(r => new MyHelpView(r.Id, r.Status)));
     }
@@ -83,6 +84,9 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
     // GET /api/camp/sessions/{sessionId}/help — คิวที่ยังไม่ปิดและตำแหน่งที่นั่งล่าสุด
     public async Task<ServiceResult> Queue(long sessionId, CancellationToken token)
     {
+        var otherSessionId = await db.HelpRequests
+            .Where(r => r.AssignedTaId == UserId && r.ClosedAt == null && r.SessionId != sessionId)
+            .Select(r => (long?)r.SessionId).FirstOrDefaultAsync(token);
         var queue = await db.HelpRequests.AsNoTracking()
             .Where(r => r.SessionId == sessionId && r.ClosedAt == null)
             .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
@@ -99,7 +103,8 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
             requestId = x.request.Id, x.request.StudentId, x.studentName, x.seat,
             x.request.Reason, x.request.Details, x.request.StudentReason, x.request.StudentDetails,
             x.request.CreatedAt, x.request.Status, x.request.AssignedTaId, x.assignedName,
-            isMine = x.request.AssignedTaId == UserId
+            isMine = x.request.AssignedTaId == UserId,
+            myOtherSessionId = otherSessionId
         }).ToList());
     }
 
@@ -109,10 +114,16 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
     // PUT /api/camp/sessions/{sessionId}/help/{requestId}/claim — รับเคสได้ทีละคน
     public async Task<ServiceResult> Claim(long sessionId, long requestId, CancellationToken token)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await LockAccount(UserId, token);
+        if (await db.HelpRequests.AnyAsync(r => r.AssignedTaId == UserId && r.ClosedAt == null, token))
+            return Conflict("กรุณาปิดเคสหรือคืนคิวที่กำลังช่วยก่อนรับเคสใหม่");
         var updated = await Active(sessionId, requestId).Where(r => r.AssignedTaId == null)
             .ExecuteUpdateAsync(set => set.SetProperty(r => r.AssignedTaId, UserId), token);
-        if (updated == 1) await realtime.Help(sessionId, requestId);
-        return updated == 1 ? Done() : Conflict("เคสไม่อยู่ในคิวรอแล้ว กรุณาโหลดคิวใหม่");
+        if (updated != 1) return Conflict("เคสไม่อยู่ในคิวรอแล้ว กรุณาโหลดคิวใหม่");
+        await transaction.CommitAsync(token);
+        await realtime.Help(sessionId, requestId);
+        return Done();
     }
 
     // PUT /api/camp/sessions/{sessionId}/help/{requestId}/release — ผู้รับเคสคืนงานเข้าคิว
@@ -139,16 +150,16 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
         await using var transaction = await db.Database.BeginTransactionAsync(token);
         if (await LockParticipant(sessionId, studentId, token) is null)
             return Missing();
-        var current = db.StudentFollowUps.Where(f => f.SessionId == sessionId &&
-            f.StudentId == studentId && f.ResolvedAt == null);
+        await LockAccount(studentId, token);
+        var current = db.StudentFollowUps.Where(f => f.StudentId == studentId && f.ResolvedAt == null);
         var note = input.Note?.Trim();
-        var previous = await current.SingleOrDefaultAsync(token);
-        if (previous is null || previous.Note != note)
+        var previous = await current.OrderByDescending(f => f.CreatedAt).ToListAsync(token);
+        if (previous.Count != 1 || previous[0].Note != note)
         {
             var now = DateTimeOffset.UtcNow;
-            if (previous != null)
+            if (previous.Count > 0)
             {
-                previous.ResolvedAt = now;
+                foreach (var record in previous) record.ResolvedAt = now;
                 await db.SaveChangesAsync(token);
             }
             db.StudentFollowUps.Add(new StudentFollowUp
@@ -165,7 +176,9 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
 
     // GET /api/camp/sessions/{sessionId}/follow-ups — รายการติดตามส่วนตัวของทีมงาน
     public async Task<ServiceResult> FollowUps(long sessionId, CancellationToken token) =>
-        Success(await db.StudentFollowUps.Where(f => f.SessionId == sessionId && f.ResolvedAt == null)
+        Success(await db.StudentFollowUps.Where(f => f.ResolvedAt == null &&
+                db.CampParticipants.Any(p => p.StudentId == f.StudentId && p.SessionId == sessionId) &&
+                !db.StudentFollowUps.Any(other => other.StudentId == f.StudentId && other.ResolvedAt == null && other.Id > f.Id))
             .OrderBy(f => f.CreatedAt).Select(f => new
             {
                 f.StudentId, f.Note, f.CreatedAt,
@@ -179,11 +192,16 @@ public class CampHelpService(ApplicationDbContext db, IHttpContextAccessor acces
         await using var transaction = await db.Database.BeginTransactionAsync(token);
         if (await LockParticipant(sessionId, studentId, token) is null)
             return Missing();
-        await db.StudentFollowUps.Where(f => f.SessionId == sessionId &&
-                f.StudentId == studentId && f.ResolvedAt == null)
+        await LockAccount(studentId, token);
+        await db.StudentFollowUps.Where(f => f.StudentId == studentId && f.ResolvedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(f => f.ResolvedAt, DateTimeOffset.UtcNow), token);
         await transaction.CommitAsync(token);
         await realtime.FollowUps(sessionId);
         return Done();
     }
+
+    // Serialize claims per TA and follow-up changes per student across sessions.
+    private Task LockAccount(long accountId, CancellationToken token) =>
+        db.UserAccounts.FromSql($"SELECT * FROM [UserAccounts] WITH (UPDLOCK,HOLDLOCK) WHERE Id = {accountId}")
+            .SingleAsync(token);
 }

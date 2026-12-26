@@ -30,6 +30,14 @@ public class ActivityRoundsController(ActivityRoundService service) : ApiControl
     public async Task<IActionResult> Next(long id, long roundId, StartRound input, CancellationToken token) =>
         Respond(await service.Start(id, roundId, input, token));
 
+    [HttpPut("slides"), Authorize(Roles = Staff)]
+    public async Task<IActionResult> Slides(long id, SessionSlides input, CancellationToken token) =>
+        Respond(await service.Slides(id, input, token));
+
+    [HttpPut("rounds/{roundId:long}"), Authorize(Roles = Staff)]
+    public async Task<IActionResult> Edit(long id, long roundId, StartRound input, CancellationToken token) =>
+        Respond(await service.Edit(id, roundId, input, token));
+
     [HttpGet("rounds")]
     public async Task<IActionResult> Rounds(long id, CancellationToken token) =>
         Respond(await service.Rounds(id, token));

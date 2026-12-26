@@ -16,12 +16,12 @@ public sealed class CampRealtimeService(IHubContext<CampHub> hub, ApplicationDbC
     public Task FollowUps(long id) => Publish(() =>
         hub.Clients.Group(CampHub.Staff).SendAsync("FollowUpsChanged", id));
 
-    public Task Help(long sessionId, long requestId) => Publish(async () =>
+    public Task Help(long sessionId, long requestId, bool statusChanged = true) => Publish(async () =>
     {
         await hub.Clients.Group(CampHub.Staff).SendAsync("HelpQueueChanged", sessionId);
         var student = await db.HelpRequests
             .Where(r => r.Id == requestId && r.SessionId == sessionId &&
-                (r.ReportedById == r.StudentId || r.StudentReason != null))
+                (statusChanged || r.ReportedById == r.StudentId || r.StudentReason != null))
             .Select(r => (long?)r.StudentId).SingleOrDefaultAsync();
         if (student.HasValue)
             await hub.Clients.User(student.Value.ToString()).SendAsync("MyHelpChanged", sessionId);

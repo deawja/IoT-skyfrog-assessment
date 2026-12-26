@@ -1,0 +1,112 @@
+.school li { flex-wrap:wrap }
+.camp { --ready:#a6eac3; --attention:#ff9b9e; --assigned:#89d8ff; --care:#ffda78 }
+.camp small { color:var(--muted); font-size:14px }
+.camp .Active,.camp .done { color:var(--ready) }
+.student-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:var(--page); border-radius:14px; padding:5px; margin:20px 0 }
+.school .camp .student-tabs button[role=tab] { padding:8px 2px; background:transparent; color:var(--muted); border:0 }
+.school .camp .student-tabs button[role=tab]:hover { color:var(--ink); text-decoration:underline }
+.school .camp .student-tabs button[role=tab][aria-selected=true] { color:var(--onAccent); background:var(--accent); font-weight:700 }
+.school .camp .student-tabs button[role=tab]:last-child[aria-selected=true] { color:#302005; background:#ffda78 }
+.camp [role=tabpanel] textarea { min-height:112px }
+.camp [role=tabpanel] .action { flex:1; width:100% }
+.camp [role=tabpanel] .tools { gap:10px }
+.session-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:20px 0 12px; padding:4px; border-radius:12px; background:var(--page) }
+.school .camp .session-tabs button[role=tab] { font-size:14px; padding:8px 3px; border:0; background:transparent; color:var(--muted) }
+.school .camp .session-tabs button[role=tab]:hover { color:var(--ink); text-decoration:underline }
+.school .camp .session-tabs button[role=tab][aria-selected=true] { color:var(--onAccent); background:var(--accent) }
+@media(max-width:480px) {
+  .school .camp dialog { padding:16px }
+  .student-tabs { font-size:14px }
+  .camp [role=tabpanel] .tools { display:grid }
+}
+.camp-scene { position:relative; isolation:isolate; overflow:hidden; margin-top:18px; background:var(--sky); border:1px solid var(--line); border-radius:18px }
+.camp-scene canvas { right:0; width:52%; object-fit:cover; object-position:50% 88%; z-index:-1 }
+.camp-scene>div { padding:28px 45% 28px 30px; background:linear-gradient(90deg,var(--sky) 48%,transparent 70%) }
+.camp-scene strong { color:var(--accent); font-size:15px }
+.school .camp-scene h2,.school .camp-scene h1 { font-size:clamp(24px,3vw,34px); margin:6px 0 10px; line-height:1.4 }
+.camp-scene .tools:not(:empty) { margin-top:14px }
+.camp-date { display:flex; gap:14px; align-items:center }
+.camp-date::after { content:""; height:1px; flex:1; background:var(--line) }
+.period { display:grid; place-items:center; width:46px; height:46px; border-radius:10px; background:var(--sky); color:var(--accent); font:700 18px monospace }
+.period-info { flex:1; min-width:120px }
+.console-heading { font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:16px }
+.console-heading::before { content:""; display:inline-block; width:10px; height:10px; background:currentColor; box-shadow:4px -4px var(--twilight); margin-right:14px }
+.camp .floor { padding:18px; border:1px solid var(--line); border-radius:16px; background:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--line) 44%,transparent) 1px,transparent 1px) 0 0/18px 18px }
+.desk svg { display:block; margin:0 auto 4px }
+.camp .desk button.mine:disabled { color:var(--onAccent); background:var(--accent); border-color:var(--accent) }
+.camp .lesson-link { padding:16px; background:var(--field); border:1px solid var(--line); border-radius:12px; margin-bottom:10px }
+.camp .lesson-link:hover { border-color:var(--accent); text-decoration:none }
+.lesson-link strong { font-size:18px; color:var(--ink) }
+.lesson-link small { display:block; margin-top:4px }
+.camp details { margin-top:16px; border-top:1px solid var(--line) }
+.camp summary,.camp button:not(.action,.dialog-close,.desk button),.camp a[href="#camp"] {
+  border:1px solid currentColor; border-radius:10px; padding:10px 14px;
+  min-height:44px; background:var(--field); font-weight:600; cursor:pointer
+}
+.camp summary { margin-top:14px; color:var(--accent) }
+.camp summary:hover,.camp details[open]>summary,.camp button:not(.action,.dialog-close,.desk button):enabled:hover,.camp a[href="#camp"]:hover {
+  background:var(--accent); color:var(--onAccent); text-decoration:none
+}
+.camp button.action:disabled { cursor:not-allowed; filter:none }
+.camp label,.camp select,.camp input { min-width:0; max-width:100% }
+.camp form { grid-template-columns:minmax(0,1fr) }
+.camp .classroom { margin-top:24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,30%); gap:24px; align-items:start }
+.console,.floor { min-width:0 }
+.console { padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--field) }
+.console h2:first-child,.floor h2 { margin:0 }
+.console small+h2 { margin:6px 0 }
+.console progress { margin:8px 0 16px; width:100% }
+.material-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; font-size:14px }
+.material-tools a { display:inline-flex; align-items:center; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--page); font-weight:600 }
+.case { padding:14px 0; border-top:1px solid var(--line) }
+.front { text-align:center; margin:24px auto 12px; width:60%; padding:6px; border-top:3px solid var(--accent); color:var(--muted); font-size:14px; background:linear-gradient(var(--field),transparent) }
+.floor-scroll { overflow-x:auto; padding:5px 5px 14px }
+.desks { display:grid; gap:16px 10px; min-width:584px }
+.desk { background:var(--field); padding:6px; border-radius:10px; text-align:center; border-top:3px solid var(--line) }
+.desk>div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; margin-top:6px }
+.desk button { font-size:14px; min-height:58px; border:1px dashed var(--accent); border-radius:7px; background:var(--page); padding:6px 2px; overflow-wrap:anywhere }
+.desk button:disabled { opacity:1; cursor:default; border:1px solid var(--line); color:var(--muted) }
+.desk button:not(:disabled):hover,.desk button.mine { color:var(--onAccent); background:var(--accent) }
+.desk button.done { border:1px solid currentColor }
+.desk button small { display:block; color:inherit; font-size:12px }
+.camp .tracked { --signal:var(--care) }
+.camp .assisting { --signal:var(--assigned) }
+.camp .waiting-help { --signal:var(--attention) }
+.camp .desk button:is(.tracked,.waiting-help,.assisting) {
+  border:2px solid var(--signal); color:var(--ink);
+  background:color-mix(in srgb,var(--signal) 10%,var(--page))
+}
+.desk button:enabled:hover { box-shadow:0 0 0 2px var(--accent) }
+.desk button .seat-flag { margin-top:5px; padding:3px 1px; border-radius:4px; line-height:1.45; font-weight:700; background:var(--signal); color:#131829 }
+.desk button .seat-flag.care { background:var(--care) }
+.desk button .finished { color:var(--ready) }
+.seat-key,.request-meta,.care-summary { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:14px; margin-top:12px }
+.seat-key span,.request-meta strong { color:var(--signal); font-weight:600 }
+.request-meta,.care-summary { justify-content:space-between }
+.request-meta time { color:var(--muted); font-variant-numeric:tabular-nums }
+.request-details { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.request-message { padding:12px 14px; border-radius:8px; border-left:3px solid currentColor; color:var(--assigned); background:var(--page) }
+.request-message p { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink); margin-top:4px }
+.request-message.staff-report { color:var(--accent) }
+.care-summary,.request-message.care-note { color:var(--care); background:color-mix(in srgb,var(--care) 8%,var(--page)); margin-top:14px }
+.care-summary { padding:10px 12px; border-radius:10px }
+.desk button { position:relative }
+.scroll-tip { display:none }
+.camp .sr { position:absolute; top:0; left:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(max-width:1060px) {
+  .camp .classroom { grid-template-columns:minmax(0,1fr) }
+  .console { grid-row:1 }
+}
+@media(max-width:680px) {
+  .camp .floor { padding:12px }
+  .camp-scene canvas { width:100%; height:146px; bottom:0; object-position:50% 90% }
+  .camp-scene>div { padding:18px 18px 112px; background:linear-gradient(0deg,transparent 90px,var(--sky) 146px) }
+  .camp .period { width:36px; height:38px; font-size:15px }
+  .camp .lesson-link { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px }
+  .lesson-link>span:last-child { grid-column:2 }
+  .scroll-tip { display:block; text-align:center }
+  .camp .classroom { gap:16px }
+  .console { padding:14px }
+  .floor-scroll { scrollbar-color:var(--accent) var(--field) }
+  .camp .lesson-link { padding:12px }
+}

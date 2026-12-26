@@ -39,6 +39,10 @@ namespace Learn_IoT.Migrations
                     b.Property<long>("SessionId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("SourceCodeUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -95,6 +99,10 @@ namespace Learn_IoT.Migrations
 
                     b.Property<DateOnly?>("SessionDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("SlidesUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
                     b.Property<int>("Status")
                         .HasColumnType("int");

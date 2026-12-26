@@ -5,6 +5,8 @@ public class CampSession
     public long Id { get; set; }
     public DateOnly? SessionDate { get; set; }
     public string? Title { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(2048)]
+    public string? SlidesUrl { get; set; }
     public CampSessionStatus Status { get; set; }
     public DateTimeOffset? OpenedAt { get; set; }
     public DateTimeOffset? ClosedAt { get; set; }

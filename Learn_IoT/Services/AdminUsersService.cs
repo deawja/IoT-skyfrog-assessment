@@ -5,11 +5,15 @@ using static Learn_IoT.Services.ServiceResult;
 
 namespace Learn_IoT.Services;
 
-public class AdminUsersService(ApplicationDbContext db)
+public class AdminUsersService(ApplicationDbContext db, IHttpContextAccessor accessor)
 {
+    private bool IsAdmin => accessor.HttpContext!.User.IsInRole(nameof(UserRole.Admin));
+
     public async Task<ServiceResult> Users(string? search, CancellationToken token)
     {
         var users = db.UserAccounts.AsQueryable();
+        if (!IsAdmin)
+            users = users.Where(u => u.Role == UserRole.Student || u.Role == UserRole.CampStudent);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -24,6 +28,9 @@ public class AdminUsersService(ApplicationDbContext db)
         });
     }
 
+    public Task<ServiceResult> SetStudent(long id, CancellationToken token) =>
+        ChangeRole(id, UserRole.Student, token);
+
     public Task<ServiceResult> AddCampStudent(long id, CancellationToken token) =>
         ChangeRole(id, UserRole.CampStudent, token);
 
@@ -35,11 +42,19 @@ public class AdminUsersService(ApplicationDbContext db)
         var user = await db.UserAccounts.FindAsync([id], token);
         if (user is null)
             return Missing();
+        if (!IsAdmin && (user.Role is UserRole.Ta or UserRole.Admin || role == UserRole.Ta))
+            return Forbidden();
         if (user.Role == UserRole.Admin)
             return Conflict("บัญชีนี้เป็น Admin อยู่แล้ว");
 
-        if (user.Role == UserRole.Ta && role == UserRole.CampStudent)
-            return Conflict("บัญชีนี้เป็น TA อยู่แล้ว");
+        if (user.Role == UserRole.Ta && role != UserRole.Ta)
+        {
+            if (await db.CampSessions.AnyAsync(s => s.InstructorId == id &&
+                s.Status != CampSessionStatus.Completed, token))
+                return Conflict("กรุณาเปลี่ยนผู้สอนหรือปิดคาบที่ TA คนนี้รับผิดชอบก่อน");
+            if (await db.HelpRequests.AnyAsync(r => r.AssignedTaId == id && r.ClosedAt == null, token))
+                return Conflict("ให้ TA คืนคิวหรือปิดเคสที่รับไว้ก่อนเปลี่ยนสิทธิ์");
+        }
 
         user.Role = role;
         try

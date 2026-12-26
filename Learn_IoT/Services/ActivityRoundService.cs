@@ -75,13 +75,47 @@ public class ActivityRoundService(ApplicationDbContext db, CampService camp, IHt
         var round = new ActivityRound
         {
             SessionId = id, Title = input.Title.Trim(), StartedAt = now,
+            SourceCodeUrl = input.SourceCodeUrl,
             RoundNumber = (current?.RoundNumber ?? 0) + 1
         };
         db.ActivityRounds.Add(round);
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         await realtime.Rounds(id);
-        return Created(new { round.Id, round.RoundNumber, round.Title, round.StartedAt });
+        return Created(new { round.Id, round.RoundNumber, round.Title, round.SourceCodeUrl, round.StartedAt });
+    }
+
+    // PUT /api/camp/sessions/{id}/slides — เปลี่ยนหรือลบลิงก์สไลด์ประจำคาบ
+    public async Task<ServiceResult> Slides(long id, SessionSlides input, CancellationToken token)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await camp.LockRoom(token);
+        var session = await db.CampSessions.FindAsync([id], token);
+        if (session is null) return Missing();
+        if (!CanTeach(session)) return Forbidden();
+        session.SlidesUrl = input.SlidesUrl;
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        await realtime.Rounds(id);
+        return Done();
+    }
+
+    // PUT /api/camp/sessions/{id}/rounds/{roundId} — แก้โจทย์และลิงก์โค้ดโดยคงผลการทำโจทย์
+    public async Task<ServiceResult> Edit(long id, long roundId, StartRound input, CancellationToken token)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await camp.LockRoom(token);
+        var session = await db.CampSessions.FindAsync([id], token);
+        if (session is null) return Missing();
+        if (!CanTeach(session)) return Forbidden();
+        var round = await db.ActivityRounds.SingleOrDefaultAsync(r => r.Id == roundId && r.SessionId == id, token);
+        if (round is null) return Missing();
+        round.Title = input.Title.Trim();
+        round.SourceCodeUrl = input.SourceCodeUrl;
+        await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        await realtime.Rounds(id);
+        return Done();
     }
 
     // PUT / DELETE /api/camp/sessions/{id}/rounds/{roundId}/completion — กดเสร็จหรือยกเลิก
@@ -97,6 +131,12 @@ public class ActivityRoundService(ApplicationDbContext db, CampService camp, IHt
         var student = UserId;
         if (!await db.SeatAssignments.AnyAsync(a => a.SessionId == id && a.StudentId == student, token))
             return Forbidden();
+        // Match /help/mine so private staff observations cannot be inferred from completion.
+        if (complete && await db.HelpRequests.FromSql($"""
+            SELECT * FROM [HelpRequests] WITH (HOLDLOCK)
+            WHERE SessionId = {id} AND StudentId = {student} AND ClosedAt IS NULL
+            """).AnyAsync(r => r.ReportedById == student || r.StudentReason != null || r.AssignedTaId != null, token))
+            return Conflict("ยังมีคำขอความช่วยเหลืออยู่ กรุณาตรวจสอบสถานะก่อนกดทำโจทย์เสร็จ");
         var entry = await db.RoundCompletions.FromSql($"""
             SELECT * FROM [RoundCompletions] WITH (UPDLOCK, HOLDLOCK)
             WHERE RoundId = {roundId} AND StudentId = {student}
@@ -115,19 +155,19 @@ public class ActivityRoundService(ApplicationDbContext db, CampService camp, IHt
     public async Task<ServiceResult> Rounds(long id, CancellationToken token)
     {
         var session = await db.CampSessions.Where(s => s.Id == id)
-            .Select(s => new { s.Status, totalStudents = s.SeatAssignments.Count }).SingleOrDefaultAsync(token);
+            .Select(s => new { s.Status, s.SlidesUrl, totalStudents = s.SeatAssignments.Count }).SingleOrDefaultAsync(token);
         if (session is null) return Missing();
         var staff = User.IsInRole(nameof(UserRole.Admin)) || User.IsInRole(nameof(UserRole.Ta));
         var student = UserId;
         var rounds = await db.ActivityRounds.Where(r => r.SessionId == id)
             .OrderByDescending(r => r.RoundNumber).Select(r => new
             {
-                r.Id, r.RoundNumber, r.Title, r.StartedAt, r.EndedAt,
+                r.Id, r.RoundNumber, r.Title, r.SourceCodeUrl, r.StartedAt, r.EndedAt,
                 completedCount = r.Completions.Count,
                 isCompleted = r.Completions.Any(c => c.StudentId == student),
                 completedStudentIds = r.Completions.Where(c => staff).Select(c => c.StudentId).ToList()
             }).ToListAsync(token);
-        return Success(new { session.Status, session.totalStudents,
+        return Success(new { session.Status, session.SlidesUrl, session.totalStudents,
             currentRoundId = rounds.FirstOrDefault(r => r.EndedAt == null)?.Id, rounds });
     }
 }

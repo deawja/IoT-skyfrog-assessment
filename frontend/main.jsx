@@ -6,6 +6,8 @@ import './styles.css'
 import { api } from './client'
 import Learning from './Learning'
 import './learning.css'
+import Scene from './Scene'
+import NightSky from './NightSky'
 
 function Icon({ name }) {
   const paths = {
@@ -45,8 +47,18 @@ function Auth({ onLogin, notice }) {
     finally { setBusy(false) }
   }
   return <section className="auth">
-    <h1>{signup ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ'}</h1>
-    <p>{signup ? 'สร้างบัญชีสำหรับเข้าร่วมค่าย' : 'ยินดีต้อนรับกลับสู่ ' + theme.name}</p>
+    <div className="auth-modes" role="group" aria-label="เลือกวิธีเข้าใช้งาน">
+      {['เข้าสู่ระบบ','สมัครสมาชิก'].map((label,index)=>
+        <button key={label} type="button" aria-pressed={signup===Boolean(index)} disabled={busy}
+          onClick={()=>{
+            if (signup===Boolean(index)) return
+            setSignup(Boolean(index))
+            setVisible(false)
+            setError('')
+            setMessage('')
+            password.current.value = ''
+          }}>{label}</button>)}
+    </div>
     {message && <p role="status">{message}</p>}
     <form onSubmit={submit}>
       {signup && <label>ชื่อที่แสดง<div className="field"><Icon name="user" />
@@ -68,17 +80,42 @@ function Auth({ onLogin, notice }) {
       {error && <div role="alert">{error}</div>}
       <button className="primary" disabled={busy}>{busy ? 'กำลังดำเนินการ…' : signup ? 'สร้างบัญชี' : 'เข้าสู่ระบบ'} <Icon name="arrow" /></button>
     </form>
-    <div className="switch">{signup ? 'มีบัญชีแล้ว?' : 'ยังไม่มีบัญชี?'} <button disabled={busy} onClick={() => {
-      setSignup(!signup)
-      setVisible(false)
-      setError('')
-      setMessage('')
-      password.current.value = ''
-    }}>{signup ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก'}</button></div>
   </section>
 }
 
-function Admin({ expired }) {
+const roles = {
+  Student:['นักเรียนทั่วไป','student'], CampStudent:['นักเรียนค่าย','camp-student'],
+  Ta:['TA','ta'], Admin:['Admin']
+}
+
+function Member({person,admin,busy,change}) {
+  const [role,setRole] = useState(person.role)
+  return <li>
+    <div className="identity">
+      <span aria-hidden="true">{Array.from(person.displayName)[0]}</span>
+      <div><strong>{person.displayName}</strong><small>{person.email}</small></div>
+    </div>
+    <span className={'role-label '+person.role}>{roles[person.role][0]}</span>
+    {person.role!=='Admin' && <div className="role-edit">
+      <select aria-label={'สิทธิ์ของ '+person.displayName} value={role} disabled={busy}
+        onChange={e=>setRole(e.target.value)}>
+        {Object.entries(roles).filter(([key])=>key!=='Admin' && (admin || key!=='Ta'))
+          .map(([key,[label]])=><option key={key} value={key}>{label}</option>)}
+      </select>
+      <button className="action" disabled={busy || role===person.role} onClick={()=>change(person,role)}>บันทึก</button>
+    </div>}
+  </li>
+}
+
+function Members({ expired,admin }) {
+  const [health,setHealth] = useState('')
+  async function checkHealth() {
+    setHealth('กำลังตรวจสอบ…')
+    try {
+      const result = await api('health')
+      setHealth(result.status==='ok' ? 'เชื่อมต่อฐานข้อมูลได้' : 'ฐานข้อมูลไม่พร้อมใช้งาน')
+    } catch { setHealth('ตรวจสอบการเชื่อมต่อไม่ได้') }
+  }
   const [search, setSearch] = useState('')
   const [result, setResult] = useState(null)
   const [refresh, setRefresh] = useState(0)
@@ -102,32 +139,43 @@ function Admin({ expired }) {
     return () => { clearTimeout(timer); controller.abort() }
   }, [search, refresh, expired])
 
-  async function promote(person) {
-    if (!window.confirm('ให้สิทธิ์ TA แก่ ' + person.displayName + ' (' + person.email + ') ใช่ไหม?')) return
+  async function changeRole(person, role) {
+    const [name,path] = roles[role]
+    if (!window.confirm('เปลี่ยนสิทธิ์ ' + person.displayName + ' (' + person.email + ') จาก ' + roles[person.role][0] + ' เป็น ' + name + ' ใช่ไหม?')) return
     setBusy(true)
     setMessage('')
     try {
-      await api('admin/users/' + person.id + '/ta', 'PUT')
-      setMessage(person.displayName + ' ได้รับสิทธิ์ TA แล้ว ให้เข้าสู่ระบบใหม่เพื่อใช้สิทธิ์')
+      await api('admin/users/' + person.id + '/' + path, 'PUT')
+      setMessage(person.displayName + ' ได้รับสิทธิ์ ' + name + ' แล้ว ให้เข้าสู่ระบบใหม่เพื่อใช้สิทธิ์')
       setRefresh(n => n + 1)
     } catch (err) {
-      if ([401, 403].includes(err.status)) expired()
+      if (err.status===401) expired()
+      else if (err.status===403) setError('ไม่มีสิทธิ์เปลี่ยนบัญชีนี้ กรุณาโหลดรายชื่อใหม่')
       else setError(err.message)
     } finally { setBusy(false) }
   }
 
-  return <section>
-    <h1>จัดการสมาชิก</h1>
+  return <section className="members">
+    <div className="banner"><Scene/><div>
+      <strong>{theme.name} · {admin?'Admin':'TA'}</strong>
+      <h1>จัดการสมาชิก</h1>
+      <p>{admin?'กำหนดสิทธิ์นักเรียนและทีมงาน':'สลับสิทธิ์นักเรียนทั่วไปและนักเรียนค่าย'}</p>
     <input className="search" aria-label="ค้นหาสมาชิก" type="search" value={search} disabled={busy}
       onChange={event => setSearch(event.target.value)} placeholder="ค้นหาชื่อหรืออีเมล" />
+    </div></div>
+    <div className="row">
+      <h2>รายชื่อ{admin?'สมาชิก':'นักเรียน'} {result && '· '+result.users.length+(result.hasMore?'+':'')}</h2>
+      {admin && <div className="tools">
+        <small role="status">{health}</small>
+        <button disabled={health==='กำลังตรวจสอบ…'} onClick={checkHealth}>ตรวจสอบระบบ</button>
+      </div>}
+    </div>
     {message && <p role="status">{message}</p>}
     {error ? <div role="alert">{error} <button onClick={() => setRefresh(n => n + 1)}>ลองใหม่</button></div>
       : !result ? <p role="status">กำลังค้นหา…</p>
         : !result.users.length ? <p>ไม่พบสมาชิก</p>
-          : <><ul>{result.users.map(person => <li key={person.id}>
-            <div>{person.displayName}<small>{person.email}</small></div>
-            {person.role === 'Student' ? <button disabled={busy} onClick={() => promote(person)}>ให้สิทธิ์ TA</button> : <span>{person.role === 'Ta' ? 'TA' : person.role}</span>}
-          </li>)}</ul>{result.hasMore && <p>แสดง 50 คนแรก ค้นหาด้วยอีเมลเพื่อเจาะจงสมาชิก</p>}</>}
+          : <><ul>{result.users.map(person => <Member key={person.id} {...{person,admin,busy}} change={changeRole}/>)}</ul>
+            {result.hasMore && <p>แสดง 50 คนแรก ค้นหาด้วยอีเมลเพื่อเจาะจงสมาชิก</p>}</>}
   </section>
 }
 
@@ -174,31 +222,34 @@ function App() {
     finally { setBusy(false) }
   }
   const style = Object.fromEntries(Object.entries(theme.colors).map(([key,value]) => ['--'+key,value]))
-  const brand = <div className="brand"><svg viewBox="0 0 16 12" width="40" aria-hidden="true">
+  const brand = <span className="brand"><svg viewBox="0 0 16 12" width="40" aria-hidden="true">
         <path fill="#adeb87" d="M2 0h4v1h1v2h2V1h1V0h4v1h1v4h1v5h-2v2H2v-2H0V5h1V1h1z" />
         <path fill="#16293a" d="M3 2h2v3H3zm8 0h2v3h-2zM4 7h1v1h6V7h1v2H4z" />
-      </svg>{theme.name}</div>
-  if (user === undefined) return <main style={style}><section className="waiting">
+      </svg>{theme.name}</span>
+  if (user === undefined) return <main style={style}><NightSky/><section className="waiting">
     {error ? <div role="alert">{error} <button onClick={restore}>ลองใหม่</button></div> : 'กำลังตรวจสอบบัญชี…'}
   </section></main>
 
   if (!user && route.startsWith('#login')) {
-    return <main style={style}>
-      <aside><canvas ref={canvas} width="240" height="300" aria-hidden="true"/>{brand}
-        <div className="event">{theme.event}</div></aside>
-      <article><div className="panel">
+    return <main className="auth-page" style={style}>
+      <NightSky/>
+      <div className="auth-card">
+      <div className="auth-art"><canvas ref={canvas} width="240" height="300" aria-hidden="true"/>
+        <h1>{brand}</h1><div className="event">{theme.event}</div></div>
+      <div className="panel">
         <Auth notice={notice} onLogin={account => {
           location.hash = route.match(/^#login\/(courses\/\d+(?:\/\d+(?:\/(?:questions|exercises))?)?)$/)?.[1] || 'courses'
           setUser(account)
         }}/>
         <a className="back" href="#courses">← ดูคอร์สทั้งหมด</a>
-      </div></article>
+      </div></div>
     </main>
   }
   return <div className="school" style={style}>
+    <NightSky/>
     <Learning key={user?.id ?? 'guest'} user={user} route={route} brand={brand}
       logout={logout} busy={busy} error={error}>
-      {user?.role === 'Admin' && <Admin expired={expired}/>}
+      {['Admin','Ta'].includes(user?.role) && <Members admin={user.role==='Admin'} expired={expired}/>}
     </Learning>
   </div>
 }

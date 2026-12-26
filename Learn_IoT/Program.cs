@@ -10,6 +10,7 @@ using Microsoft.Data.SqlClient;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
+builder.Services.AddScoped<LearningRealtimeService>();
 builder.Services.AddScoped<CampRealtimeService>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuthService>();
@@ -73,6 +74,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHub<CampHub>("/api/camp/hub", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<LearningHub>("/api/learning/hub", options => options.CloseOnAuthenticationExpiration = true);
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

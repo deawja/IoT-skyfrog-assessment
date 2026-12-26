@@ -122,13 +122,16 @@ public class CampService(ApplicationDbContext db, IHttpContextAccessor accessor,
         if (await db.SeatAssignments.AnyAsync(s => s.SessionId == id && s.DeskNumber > input.DeskCount, token))
             return Conflict("มีผู้จองโต๊ะที่จะถูกนำออก กรุณาย้ายที่นั่งก่อน");
 
-        if (session.Status != CampSessionStatus.Upcoming)
-            return Conflict("แก้ไขได้เฉพาะคาบที่ยังไม่เปิด");
+        if (session.Status == CampSessionStatus.Completed ||
+            (session.Status == CampSessionStatus.Active && session.InstructorId != input.InstructorId))
+            return Conflict("แก้ไขผู้สอนได้ก่อนเปิดคาบเท่านั้น");
         if (input.DeskCount != session.DeskCount)
         {
-            if (await Day(session).AnyAsync(s => s.Status != CampSessionStatus.Upcoming, token))
-                return Conflict("วันนี้เริ่มเรียนแล้ว ไม่สามารถเปลี่ยนผังได้");
-            await Day(session).ExecuteUpdateAsync(set => set.SetProperty(s => s.DeskCount, input.DeskCount), token);
+            if (input.DeskCount < session.DeskCount &&
+                await Day(session).AnyAsync(s => s.Status != CampSessionStatus.Upcoming, token))
+                return Conflict("วันนี้เริ่มเรียนแล้ว เพิ่มโต๊ะได้เท่านั้น");
+            await Day(session).Where(s => s.Status != CampSessionStatus.Completed)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.DeskCount, input.DeskCount), token);
         }
         session.InstructorId = input.InstructorId;
         await db.SaveChangesAsync(token);
@@ -193,9 +196,6 @@ public class CampService(ApplicationDbContext db, IHttpContextAccessor accessor,
         var day = Day(session);
         var mine = await db.SeatAssignments.Where(a => a.StudentId == student &&
             day.Any(s => s.Id == a.SessionId)).ToListAsync(token);
-        if (mine.Any(a => a.DeskNumber != input.DeskNumber || a.SeatNumber != input.SeatNumber)
-            && await day.AnyAsync(s => s.Status != CampSessionStatus.Upcoming, token))
-            return Conflict("เริ่มเรียนแล้ว ใช้ที่นั่งเดิมตลอดวัน");
         var ids = await day.Where(s => s.Status != CampSessionStatus.Completed).Select(s => s.Id).ToListAsync(token);
         if (await db.SeatAssignments.AnyAsync(a => ids.Contains(a.SessionId) && a.StudentId != student &&
             a.DeskNumber == input.DeskNumber && a.SeatNumber == input.SeatNumber, token))

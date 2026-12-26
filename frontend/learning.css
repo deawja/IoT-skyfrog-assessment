@@ -1,4 +1,6 @@
-.school,.waiting { background:var(--page); color:var(--ink); min-height:100svh; overflow-wrap:anywhere }
+.school,.waiting { color:var(--ink); min-height:100svh; overflow-wrap:anywhere }
+.school { background:var(--page) }
+.waiting { grid-column:1/-1; display:grid; place-items:center }
 .school a,.back { color:var(--accent); text-decoration:none }
 .back { display:block; text-align:center; margin-top:12px }
 .school a:hover { text-decoration:underline }
@@ -7,7 +9,13 @@
 .row,.account,.tools,.school nav { display:flex; flex-wrap:wrap; gap:16px; align-items:center }
 .row { justify-content:space-between }
 .bar { background:var(--field); border-bottom:1px solid var(--line) }
-.bar .row { min-height:80px; padding:12px 0 }
+.bar .row { min-height:80px; padding:12px 0; gap:8px 18px }
+.bar .account { min-width:0; max-width:100%; gap:6px 14px }
+.bar .account button { padding:0 12px; border:1px solid var(--line); border-radius:10px; white-space:nowrap }
+.bar .account button:hover { border-color:var(--accent) }
+.school .bar nav a { display:flex; align-items:center; min-height:44px; white-space:nowrap }
+.school .bar nav a:hover { text-decoration:none; color:var(--ink); border-color:var(--accent) }
+.school .bar nav a[aria-current] { font-weight:700 }
 .school .brand { position:static; font-size:24px }
 .school nav { gap:22px }
 .school nav a { color:var(--muted); padding:12px 0; border-bottom:2px solid transparent }
@@ -43,7 +51,11 @@
 .school form.login-actions { display:flex; justify-content:flex-end; flex-wrap:wrap }
 .work>.action { display:flex; margin-top:16px }
 .empty { padding:52px 0; color:var(--muted); text-align:center; border-top:1px solid var(--line) }
-.reader { display:grid; grid-template-columns:280px minmax(0,1fr); align-items:start; gap:32px; margin-top:26px }
+.reader { display:grid; grid-template-columns:minmax(0,1fr) 280px; align-items:start; gap:24px; margin-top:26px }
+@media(min-width:981px) {
+  .reader .outline { grid-area:1/2; position:sticky; top:16px; max-height:calc(100svh - 32px); overflow:auto }
+  .reader>section:last-child { grid-area:1/1 }
+}
 .outline a { display:block; padding:14px 8px; border-bottom:1px solid var(--line); color:var(--ink) }
 .outline [aria-current] { background:var(--page); color:var(--accent) }
 .reader iframe,.poster { display:block; width:100%; aspect-ratio:16/9; border:none; object-fit:cover; border-radius:12px; margin:18px 0 }
@@ -51,17 +63,144 @@
 .progress { margin:12px 0; color:var(--muted); font-size:14px }
 progress { display:block; width:min(100%,410px); accent-color:var(--accent) }
 .danger { color:#ffa8b4 }
-.school dialog { width:min(480px,94%); max-height:90svh; overflow:auto; color:var(--ink); padding:24px }
+.members ul,.course-head,.lesson-panel { background:var(--field); border:1px solid var(--line); border-radius:18px }
+.members ul { margin:0; padding:0 20px }
+.members li { display:grid; grid-template-columns:minmax(0,1fr) 140px 280px; padding:18px 0 }
+.members li:last-child { border:0 }
+.identity,.role-edit { display:flex; align-items:center; gap:12px; min-width:0 }
+.identity>span { flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:14px; color:var(--accent); background:var(--sky); font-size:21px; font-weight:bold }
+.identity small { margin-top:3px }
+.role-label,.course-tag { font-size:14px; font-weight:600; padding:5px 12px; border-radius:16px; color:var(--muted); background:var(--page); width:fit-content }
+.role-label.Ta,.role-label.Admin { color:var(--accent) }
+.role-label.CampStudent { color:#a6eac3 }
+.school .role-edit select { min-width:0; margin:0; padding:10px }
+.role-edit .action { flex:none }
+.members .action:disabled { background:var(--line); color:var(--ink); cursor:default }
+.school .card { display:flex; flex-direction:column }
+.card>div+div { flex:1; display:flex; flex-direction:column }
+.card .card-actions { margin-top:auto; padding-top:20px }
+.course-tag { position:absolute; top:14px; left:14px; color:var(--ink); border:1px solid var(--line) }
+.course-head { display:grid; grid-template-columns:minmax(0,1fr) 30%; align-items:center; gap:24px; padding:24px }
+.course-head .cover { border-radius:12px }
+.course-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:12px 0 }
+.school .course-title h1 { margin:0 }
+.course-title span { color:var(--accent); background:var(--sky); padding:4px 12px; border-radius:16px; font-size:14px; font-weight:600 }
+.course-head .tools,.lesson-steps:not(:empty) { margin-top:16px }
+.course-head .tools,.reader .tools { gap:8px }
+.course-head button:not(.action),.reader button:not(.action),.members button:not(.action),.lesson-steps a,.card-actions a {
+  display:inline-flex; align-items:center; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--page)
+}
+.lesson-panel { padding:22px; min-width:0 }
+.lesson-panel>.row h2 { margin:6px 0 12px }
+.lesson-panel nav { border-bottom:1px solid var(--line); margin:6px 0 16px }
+.lesson-panel nav [aria-current] { font-weight:700 }
+.reader .outline a { display:flex; gap:10px; align-items:baseline; padding:12px 8px }
+.outline h2 { padding-bottom:12px }
+.outline a>span { color:var(--muted); font:700 14px monospace }
+.outline a[aria-current] { border-radius:8px; box-shadow:inset 3px 0 var(--accent) }
+.outline a[aria-current]>span { color:var(--accent) }
+.lesson-steps a:last-child { margin-left:auto }
+.lesson-panel .copy { line-height:1.85 }
+.course-head progress,.card progress { width:100%; height:10px; margin-top:6px }
+@media(max-width:860px) {
+  .members li { grid-template-columns:minmax(0,1fr) auto; gap:12px }
+  .role-edit { grid-column:1/-1 }
+  .course-head { grid-template-columns:minmax(0,1fr); padding:18px }
+  .course-head .cover { display:none }
+}
+@media(max-width:540px) {
+  .members li { grid-template-columns:minmax(0,1fr) }
+  .members ul,.lesson-panel { padding:14px }
+  .role-edit .action { padding-inline:12px }
+  .school .role-edit select { padding-inline:6px }
+  .school .lesson-panel nav { gap:0 10px }
+}
+.school dialog { width:min(480px,94%); max-height:90svh; overflow:auto; overscroll-behavior:contain; color:var(--ink); padding:24px; box-shadow:0 18px 64px #07091c88 }
+.dialog-title { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:12px; position:sticky; top:-24px; padding:8px 0; margin-top:-8px; z-index:1; background:var(--field) }
+.school dialog .dialog-close { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:none; color:var(--muted) }
+.school dialog .dialog-close:hover { color:var(--ink) }
+.school dialog :focus-visible { scroll-margin-top:72px }
+.school dialog .dialog-close:focus-visible { outline-offset:-4px }
+.school dialog label,.school dialog input,.school dialog textarea { min-width:0; max-width:100% }
+.school dialog form { grid-template-columns:minmax(0,1fr) }
 .school dialog::backdrop { background:#07091ccc }
 .school dialog h2 { margin:0 }
 .school form,.school fieldset { display:grid; gap:16px; min-width:0; margin:16px 0 0; padding:0; border:0 }
 .school fieldset { margin:0 }
+.school dialog.new-course { width:min(860px,94%); padding-inline:28px }
+.school .new-course h2 { font-size:26px }
+.new-course .dialog-title+p { margin-top:0 }
+.school .new-course fieldset { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:30px; margin:8px 0 }
+.course-inputs { display:grid; gap:18px; align-content:start; min-width:0 }
+.course-inputs span { color:var(--muted); font-weight:400; font-size:13px; margin-left:6px }
+.school .course-inputs :is(input,textarea) { font-size:16px; font-weight:400; border-color:color-mix(in srgb,var(--muted) 62%,var(--page)) }
+.school .course-inputs input[hidden] { display:none }
+.cover-options { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 }
+.cover-options button { border:1px solid var(--accent); border-radius:10px; padding:8px 16px }
+.cover-options button.danger { border-color:transparent }
+.preview-pane { min-width:0; padding:18px; background:var(--page); border-radius:16px }
+.preview-pane>strong { color:var(--accent); font-size:15px }
+.preview-pane .card { margin:12px 0; pointer-events:none }
+.preview-pane h3 { margin:0; font-size:20px }
+.preview-pane :is(h3,p) { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+.course-footer,.first-lesson { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+.course-footer { border-top:1px solid var(--line); padding-top:18px }
+.course-footer .tools { margin-left:auto }
+.course-footer .action:disabled { cursor:not-allowed }
+.first-lesson { margin-top:20px; border-radius:16px; border:1px solid var(--line); padding:24px; background:var(--field) }
+.first-lesson>div { flex:1 1 360px }
+.school .first-lesson h2 { margin:0 }
+@media(max-width:720px) {
+  .school dialog.new-course { padding-inline:16px }
+  .school .new-course fieldset { grid-template-columns:minmax(0,1fr); gap:20px }
+  .school .new-course h2 { font-size:22px }
+  .course-footer .tools { width:100%; justify-content:space-between; gap:8px }
+  .course-footer .action { padding-inline:12px }
+  .first-lesson { padding:18px }
+  .school .first-lesson .action { width:100% }
+}
 .work,.entry { margin-top:16px }
 .work .entry,pre { background:var(--page) }
 pre { padding:14px; overflow:auto }
 blockquote { border-left:3px solid var(--accent); padding-left:16px; margin:18px 0 }
+.feedback .banner>div { padding-block:28px }
+.feedback .banner p { color:var(--ink) }
+.feedback-bar { margin:18px 0; gap:10px }
+.feedback-bar [role=group] { display:flex; flex-wrap:wrap; gap:8px }
+.school .feedback-bar button,.feedback-empty button,.answer-label a {
+  padding:9px 14px; min-height:44px; color:var(--accent); background:var(--field);
+  border:1px solid var(--line); border-radius:10px; font-weight:600
+}
+.school .feedback-bar button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--onAccent) }
+.feedback-bar b { margin-left:4px; font-variant-numeric:tabular-nums }
+.feedback-meta { border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:16px }
+.feedback-meta .identity { flex:1 1 185px }
+.feedback-status { font-size:14px; font-weight:600; padding:5px 14px; border-radius:24px; border:1px solid currentColor }
+.feedback-status.pending { color:#ffd18b }
+.feedback-status.done { color:#a6eac3 }
+.feedback-status.failed { color:#ffabb7 }
+.feedback .entry>.copy { font-size:17px; line-height:1.8 }
+.feedback blockquote { padding:14px 18px; background:var(--page); color:var(--accent); border-radius:0 10px 10px 0 }
+.feedback blockquote p:empty { display:none }
+.feedback .entry fieldset { grid-template-columns:minmax(0,1fr) }
+.feedback .entry fieldset button { justify-self:end }
+.feedback .entry textarea { min-height:82px }
+.feedback pre { border:1px solid var(--line); max-height:420px; line-height:1.65; tab-size:2 }
+.answer-label strong { font-size:15px; color:var(--muted) }
+.feedback-empty { display:grid; justify-items:center; gap:12px; padding:40px 16px; border:1px dashed var(--line); border-radius:16px; color:var(--muted) }
+.lesson-panel .feedback .entry { background:var(--page) }
+.lesson-panel .feedback :is(textarea,select,blockquote,pre) { background:var(--field) }
+@media(max-width:540px) {
+  .school .feedback-bar button { font-size:14px; padding:8px }
+  .feedback-bar [role=group] { gap:5px }
+  .feedback-bar b { margin-left:0 }
+  .feedback .entry fieldset button { width:100% }
+}
+@media(max-width:1250px) {
+  .school .bar nav { order:3; width:100%; gap:0 20px; border-top:1px solid var(--line) }
+  .bar .row { padding-bottom:0 }
+}
 @media(max-width:980px) {
-  .bar nav { order:3; width:100% }
   .reader { grid-template-columns:1fr; gap:12px }
   .outline { max-height:240px; overflow:auto }
 }
@@ -69,6 +208,12 @@ blockquote { border-left:3px solid var(--accent); padding-left:16px; margin:18px
   .banner canvas { width:100%; bottom:0 }
   .banner>div { padding:24px 18px 140px; background:linear-gradient(var(--sky),transparent 68%) }
   .school nav { gap:4px 16px; font-size:14px }
+  .school .bar nav { gap:0 14px }
+  .school .bar nav a { padding:8px 0 }
+  .school dialog { padding:16px }
+  .dialog-title { top:-16px }
+  .school .account { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto }
+  .school .action { max-width:100% }
   .body { padding-top:18px }
   .account { gap:8px }
   .work,.entry { padding:12px }
